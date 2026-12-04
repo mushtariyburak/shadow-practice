@@ -17,6 +17,24 @@ jobs:
       - name: Build and start containers
         run: docker compose up -d --build --wait
 
+      - name: Scan backend image with Trivy
+        run: >
+          docker run --rm
+          -v /var/run/docker.sock:/var/run/docker.sock
+          aquasec/trivy:0.76.2 image
+          --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          shadow-backend:0.2
+
+      - name: Scan frontend image with Trivy
+        run: >
+          docker run --rm
+          -v /var/run/docker.sock:/var/run/docker.sock
+          -v ${{ github.workspace }}/.trivyignore:/.trivyignore:ro
+          aquasec/trivy:0.76.2 image
+          --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          --ignorefile /.trivyignore
+          shadow-frontend:0.2
+
       - name: Check API through nginx
         run: curl --fail --retry 5 --retry-delay 2 http://localhost:3000/api/health
 
