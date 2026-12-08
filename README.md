@@ -1,5 +1,7 @@
 # Shadow Practice
 
+![CI](https://github.com/mushtariyburak/shadow-practice/actions/workflows/ci.yml/badge.svg)
+
 A small web app for practicing English pronunciation with the shadowing technique: listen to a phrase, record yourself repeating it, and compare.
 
 I built this project to practice the full DevOps workflow on an application of my own, from containerization to CI/CD and deployment.
@@ -24,6 +26,8 @@ flowchart LR
 | Web server | nginx (unprivileged image) |
 | Containers | Docker, Docker Compose |
 | Version control | Git, GitHub (Git Flow with feature branches and PRs) |
+| CI | GitHub Actions |
+| Security | Trivy image scanning, branch protection |
 
 ## Getting started
 
@@ -54,6 +58,8 @@ docker compose down
 
 ```
 shadow-practice/
+├── .github/workflows/
+│   └── ci.yml
 ├── backend/
 │   ├── Dockerfile
 │   ├── main.py
@@ -64,14 +70,28 @@ shadow-practice/
 │   ├── index.html
 │   ├── style.css
 │   └── app.js
+├── .trivyignore
 └── docker-compose.yml
 ```
+
+## CI pipeline
+
+Every pull request to `develop` or `main` runs the following steps:
+
+1. Build the images and start the containers with Docker Compose
+2. Scan both images with Trivy (HIGH and CRITICAL findings fail the build)
+3. Check the API through nginx with `curl`
+
+Branch protection requires a pull request and a green CI run before merging.
 
 ## Security notes
 
 - Both containers run as non-root users.
 - The backend has no published ports.
 - Dependency versions are pinned in `requirements.txt`.
+- OS packages are upgraded during the image build.
+- Images are scanned with Trivy in CI. HIGH and CRITICAL findings fail the build.
+- Accepted risks are documented in `.trivyignore` with a reason and an expiry date.
 
 ## Roadmap
 
@@ -79,9 +99,10 @@ shadow-practice/
 - [x] Dockerfiles for backend and frontend
 - [x] nginx reverse proxy
 - [x] Docker Compose with healthcheck
-- [ ] CI pipeline with GitHub Actions
+- [x] CI pipeline with GitHub Actions
+- [x] Image vulnerability scanning (Trivy)
 - [ ] PostgreSQL for exercises and recordings
-- [ ] Image vulnerability scanning (Trivy)
+- [ ] Container registry (GitHub Container Registry)
 - [ ] Infrastructure as Code (Terraform, Ansible)
 - [ ] Kubernetes deployment (Helm)
 - [ ] Monitoring (Prometheus, Grafana)
