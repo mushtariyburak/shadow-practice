@@ -102,7 +102,7 @@ Branch protection requires a pull request and a green CI run before merging.
 - [x] CI pipeline with GitHub Actions
 - [x] Image vulnerability scanning (Trivy)
 - [ ] PostgreSQL for exercises and recordings
-- [ ] Container registry (GitHub Container Registry)
+- [x] Container registry (GitHub Container Registry)
 - [ ] Infrastructure as Code (Terraform, Ansible)
 - [ ] Kubernetes deployment (Helm)
 - [ ] Monitoring (Prometheus, Grafana)
