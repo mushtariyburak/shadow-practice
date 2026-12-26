@@ -15,7 +15,9 @@ flowchart LR
 ```
 
 - **frontend**: nginx serves the static files (HTML/CSS/JS) and works as a reverse proxy for `/api/*` requests.
-- **backend**: FastAPI REST API. It is not exposed to the host, it is reachable only through nginx on the internal Docker network.
+- **backend**: FastAPI REST API. It is not exposed to the host, it is reachable only through nginx on the internal network.
+
+The same images run with Docker Compose and on Kubernetes. In both cases nginx finds the backend by its service name `backend`.
 
 ## Tech stack
 
@@ -25,17 +27,24 @@ flowchart LR
 | Frontend | HTML, CSS, JavaScript |
 | Web server | nginx (unprivileged image) |
 | Containers | Docker, Docker Compose |
+| Orchestration | Kubernetes (minikube) |
 | Version control | Git, GitHub (Git Flow with feature branches and PRs) |
 | CI | GitHub Actions |
+| Registry | GitHub Container Registry (multi-arch: amd64, arm64) |
 | Security | Trivy image scanning, branch protection |
 
 ## Getting started
 
-Requirements: Docker and Docker Compose.
-
 ```bash
 git clone https://github.com/mushtariyburak/shadow-practice.git
 cd shadow-practice
+```
+
+### Run with Docker Compose
+
+Requirements: Docker and Docker Compose.
+
+```bash
 docker compose up -d --build
 ```
 
@@ -45,6 +54,40 @@ Stop everything:
 
 ```bash
 docker compose down
+```
+
+### Run on Kubernetes (minikube)
+
+Requirements: [minikube](https://minikube.sigs.k8s.io/) and `kubectl`.
+
+```bash
+minikube start
+kubectl apply -f k8s/
+kubectl get pods -n shadow-practice
+```
+
+Wait until all pods are `Running`, then open a tunnel:
+
+```bash
+kubectl port-forward -n shadow-practice svc/frontend 3000:80
+```
+
+Open http://localhost:3000
+
+What is inside `k8s/`:
+
+| File | Resources |
+|---|---|
+| `00-namespace.yaml` | Namespace `shadow-practice` |
+| `10-backend.yaml` | Deployment (2 replicas) and Service `backend` |
+| `20-frontend.yaml` | Deployment (2 replicas) and Service `frontend` |
+
+Both Deployments use readiness and liveness probes and have CPU and memory requests and limits. Images are pulled from GitHub Container Registry.
+
+Remove everything:
+
+```bash
+kubectl delete namespace shadow-practice
 ```
 
 ## API
@@ -70,6 +113,10 @@ shadow-practice/
 │   ├── index.html
 │   ├── style.css
 │   └── app.js
+├── k8s/
+│   ├── 00-namespace.yaml
+│   ├── 10-backend.yaml
+│   └── 20-frontend.yaml
 ├── .trivyignore
 └── docker-compose.yml
 ```
@@ -82,6 +129,8 @@ Every pull request to `develop` or `main` runs the following steps:
 2. Scan both images with Trivy (HIGH and CRITICAL findings fail the build)
 3. Check the API through nginx with `curl`
 
+After a merge into `develop` or `main`, CI also builds multi-arch images (amd64 and arm64) and pushes them to GitHub Container Registry, tagged with the commit SHA and the branch name.
+
 Branch protection requires a pull request and a green CI run before merging.
 
 ## Security notes
@@ -92,6 +141,7 @@ Branch protection requires a pull request and a green CI run before merging.
 - OS packages are upgraded during the image build.
 - Images are scanned with Trivy in CI. HIGH and CRITICAL findings fail the build.
 - Accepted risks are documented in `.trivyignore` with a reason and an expiry date.
+- Kubernetes pods have CPU and memory limits.
 
 ## Roadmap
 
@@ -101,8 +151,9 @@ Branch protection requires a pull request and a green CI run before merging.
 - [x] Docker Compose with healthcheck
 - [x] CI pipeline with GitHub Actions
 - [x] Image vulnerability scanning (Trivy)
-- [ ] PostgreSQL for exercises and recordings
 - [x] Container registry (GitHub Container Registry)
+- [x] Kubernetes manifests (minikube)
+- [ ] Helm chart
+- [ ] PostgreSQL for exercises and recordings
 - [ ] Infrastructure as Code (Terraform, Ansible)
-- [ ] Kubernetes deployment (Helm)
 - [ ] Monitoring (Prometheus, Grafana)
