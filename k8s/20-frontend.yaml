@@ -15,6 +15,20 @@ spec:
       labels:
         app: frontend
     spec:
+      initContainers:
+        - name: wait-for-backend-dns
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - until nslookup backend.shadow-practice.svc.cluster.local; do echo "waiting for backend DNS"; sleep 2; done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi  
       containers:
         - name: frontend
           image: ghcr.io/mushtariyburak/shadow-frontend:main
