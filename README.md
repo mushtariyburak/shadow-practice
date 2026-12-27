@@ -19,6 +19,15 @@ flowchart LR
 
 The same images run with Docker Compose and on Kubernetes. In both cases nginx finds the backend by its service name `backend`.
 
+On Kubernetes, an Ingress (ingress-nginx) sits in front of the frontend and serves the app over HTTPS at `https://shadow.local`:
+
+```mermaid
+flowchart LR
+    U[Browser] -->|HTTPS| I[Ingress<br/>ingress-nginx]
+    I --> F[frontend<br/>nginx]
+    F -->|/api/*| B[backend<br/>FastAPI + uvicorn]
+```
+
 ## Tech stack
 
 | Area | Tools |
@@ -27,11 +36,11 @@ The same images run with Docker Compose and on Kubernetes. In both cases nginx f
 | Frontend | HTML, CSS, JavaScript |
 | Web server | nginx (unprivileged image) |
 | Containers | Docker, Docker Compose |
-| Orchestration | Kubernetes (minikube) |
+| Orchestration | Kubernetes (minikube), ingress-nginx |
 | Version control | Git, GitHub (Git Flow with feature branches and PRs) |
 | CI | GitHub Actions |
 | Registry | GitHub Container Registry (multi-arch: amd64, arm64) |
-| Security | Trivy image scanning, branch protection |
+| Security | Trivy image scanning, branch protection, TLS (mkcert for local HTTPS) |
 
 ## Getting started
 
@@ -58,21 +67,49 @@ docker compose down
 
 ### Run on Kubernetes (minikube)
 
-Requirements: [minikube](https://minikube.sigs.k8s.io/) and `kubectl`.
+Requirements: [minikube](https://minikube.sigs.k8s.io/), `kubectl` and [mkcert](https://github.com/FiloSottile/mkcert).
 
-```bash
-minikube start
-kubectl apply -f k8s/
-kubectl get pods -n shadow-practice
-```
+1. Start the cluster and enable the Ingress controller:
 
-Wait until all pods are `Running`, then open a tunnel:
+   ```bash
+   minikube start
+   minikube addons enable ingress
+   ```
 
-```bash
-kubectl port-forward -n shadow-practice svc/frontend 3000:80
-```
+2. Deploy the app:
 
-Open http://localhost:3000
+   ```bash
+   kubectl apply -f k8s/
+   kubectl get pods -n shadow-practice
+   ```
+
+3. Create a local TLS certificate and store it in a Secret. Run this outside the repository, so the key is never committed:
+
+   ```bash
+   mkcert -install
+   mkdir -p ~/certs && cd ~/certs
+   mkcert shadow.local
+   kubectl create secret tls shadow-local-tls \
+     --cert=shadow.local.pem \
+     --key=shadow.local-key.pem \
+     -n shadow-practice
+   ```
+
+4. Add the host name to `/etc/hosts`:
+
+   ```bash
+   sudo sh -c 'echo "127.0.0.1 shadow.local" >> /etc/hosts'
+   ```
+
+5. Open a tunnel to the cluster (keep this terminal open):
+
+   ```bash
+   minikube tunnel
+   ```
+
+Open https://shadow.local
+
+HTTPS is required for recording: browsers allow microphone access only on HTTPS pages or on `localhost`.
 
 What is inside `k8s/`:
 
@@ -80,9 +117,18 @@ What is inside `k8s/`:
 |---|---|
 | `00-namespace.yaml` | Namespace `shadow-practice` |
 | `10-backend.yaml` | Deployment (2 replicas) and Service `backend` |
-| `20-frontend.yaml` | Deployment (2 replicas) and Service `frontend` |
+| `20-frontend.yaml` | Deployment (2 replicas) and Service `frontend`, with an init container that waits for the backend DNS name |
+| `30-ingress.yaml` | Ingress for `shadow.local` with TLS from the Secret `shadow-local-tls` |
 
 Both Deployments use readiness and liveness probes and have CPU and memory requests and limits. Images are pulled from GitHub Container Registry.
+
+Without Ingress, you can still open the app with a port-forward:
+
+```bash
+kubectl port-forward -n shadow-practice svc/frontend 3000:80
+```
+
+Then open http://localhost:3000
 
 Remove everything:
 
@@ -116,7 +162,8 @@ shadow-practice/
 ├── k8s/
 │   ├── 00-namespace.yaml
 │   ├── 10-backend.yaml
-│   └── 20-frontend.yaml
+│   ├── 20-frontend.yaml
+│   └── 30-ingress.yaml
 ├── .trivyignore
 └── docker-compose.yml
 ```
@@ -142,6 +189,7 @@ Branch protection requires a pull request and a green CI run before merging.
 - Images are scanned with Trivy in CI. HIGH and CRITICAL findings fail the build.
 - Accepted risks are documented in `.trivyignore` with a reason and an expiry date.
 - Kubernetes pods have CPU and memory limits.
+- The app is served over HTTPS on Kubernetes. Certificates and keys are kept out of Git (`*.pem` and `*.key` are in `.gitignore`), the TLS key is stored only in a Kubernetes Secret.
 
 ## Roadmap
 
@@ -153,7 +201,9 @@ Branch protection requires a pull request and a green CI run before merging.
 - [x] Image vulnerability scanning (Trivy)
 - [x] Container registry (GitHub Container Registry)
 - [x] Kubernetes manifests (minikube)
+- [x] Ingress with HTTPS (local TLS certificate)
 - [ ] Helm chart
+- [ ] cert-manager with Let's Encrypt for a public domain
 - [ ] PostgreSQL for exercises and recordings
 - [ ] Infrastructure as Code (Terraform, Ansible)
 - [ ] Monitoring (Prometheus, Grafana)

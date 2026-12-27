@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shadow-practice
+  namespace: shadow-practice
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - shadow.local
+      secretName: shadow-local-tls
+  rules:
+    - host: shadow.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
