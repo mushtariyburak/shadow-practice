@@ -5,6 +5,10 @@ metadata:
   namespace: shadow-practice
 spec:
   ingressClassName: nginx
+  tls:
+    - hosts:
+        - shadow.local
+      secretName: shadow-local-tls
   rules:
     - host: shadow.local
       http:
